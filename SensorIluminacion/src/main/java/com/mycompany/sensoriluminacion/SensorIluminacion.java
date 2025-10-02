@@ -8,11 +8,17 @@
  */
 package com.mycompany.sensoriluminacion;
 
+import com.mycompany.sensoriluminacion.interfaces.ISensorRMI;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
+import java.net.MalformedURLException;
 import java.net.Socket;
 import java.net.UnknownHostException;
+import java.rmi.Naming;
+import java.rmi.RemoteException;
+import java.rmi.registry.LocateRegistry;
+
 
 /**
  * Clase principal que inicia el cliente sensor de iluminación.
@@ -37,33 +43,38 @@ public class SensorIluminacion {
      * 
      * @param args no se utilizan argumentos en esta implementación
      */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException, RemoteException, MalformedURLException {
         InetAddress ipServidor;
         PrintWriter pw;
 
         try {
-            // Dirección del servidor
             ipServidor = InetAddress.getByName("localhost");
-
-            // Conexión al servidor en el puerto 20000
             Socket cliente = new Socket(ipServidor, 20000);
             System.out.println("Conectado al servidor: " + cliente);
 
-            // Flujo de salida con autoflush activado
             pw = new PrintWriter(cliente.getOutputStream(), true);
-
-            // Identificación inicial del sensor
             pw.println("iluminacion");
 
-            // Creación e inicio del hilo que simula el sensor
             HiloSensor sensor = new HiloSensor(cliente, pw);
-            sensor.encender();
             sensor.start();
+
+            // --- Lógica RMI ---
+            int port = 22000;
+            String name = "SensorRadiacionRMI"; // La consola busca "radiacion"
+            HiloServerRMI hiloServerRMI = new HiloServerRMI(sensor);
+
+            try {
+                LocateRegistry.createRegistry(port);
+                System.out.println("RMI registry created on port " + port);
+            } catch (RemoteException e) {
+                System.out.println("RMI registry already running on port " + port);
+            }
+
+            Naming.rebind("rmi://localhost:" + port + "/" + name, hiloServerRMI);
+            System.out.println(name + " bound in registry");
 
         } catch (UnknownHostException e) {
             throw new RuntimeException("No se pudo resolver la dirección del servidor.", e);
-        } catch (IOException e) {
-            throw new RuntimeException("Error al establecer conexión con el servidor.", e);
         }
     }
 }

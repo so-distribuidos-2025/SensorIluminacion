@@ -37,6 +37,8 @@ public class HiloSensor extends Thread {
     /** Conexión con el servidor. */
     private Socket s;
 
+    private boolean isAuto = true; // Flag para modo automático/manual
+
     /**
      * Constructor principal.
      *
@@ -91,6 +93,14 @@ public class HiloSensor extends Thread {
         return iluminacion;
     }
 
+    public void setValor(double valor) {
+        this.iluminacion = valor;
+    }
+
+    public void setAuto(boolean auto) {
+        this.isAuto = auto;
+    }
+
     /**
      * Lógica principal del hilo.
      * Mientras el sensor esté encendido:
@@ -102,13 +112,15 @@ public class HiloSensor extends Thread {
     public void run() {
         while (on) {
             try {
-                this.iluminacion = generarIluminacion();
-                System.out.println(getTiempo() + " | Iluminacion: " +iluminacion);
+                if (isAuto) {
+                    this.iluminacion = generarIluminacion();
+                }
+                System.out.println(getTiempo() + " | Iluminacion: " + String.format("%.2f", leerIluminacion()));
                 pw.println(iluminacion);
                 Thread.sleep(1000);
             } catch (InterruptedException ex) {
                 System.getLogger(HiloSensor.class.getName())
-                      .log(System.Logger.Level.ERROR, (String) null, ex);
+                        .log(System.Logger.Level.ERROR, "Hilo de iluminación interrumpido", ex);
             }
         }
     }
