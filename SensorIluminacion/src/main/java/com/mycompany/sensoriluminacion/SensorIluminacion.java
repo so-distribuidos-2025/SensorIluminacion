@@ -9,6 +9,7 @@
 package com.mycompany.sensoriluminacion;
 
 import com.mycompany.sensoriluminacion.interfaces.ISensorRMI;
+
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.net.InetAddress;
@@ -30,17 +31,17 @@ import java.rmi.registry.LocateRegistry;
  *   <li>Crea un hilo {@link HiloSensor} que genera lecturas de iluminación.</li>
  *   <li>El hilo envía periódicamente (cada 1 segundo) las lecturas al servidor.</li>
  * </ul>
- * 
+ *
  * <b>Uso:</b><br>
  * Ejecutar la clase y asegurarse de que el servidor esté en escucha en el puerto 20000.
- * 
+ *
  * @author Anita
  */
 public class SensorIluminacion {
 
     /**
      * Método principal del programa.
-     * 
+     *
      * @param args no se utilizan argumentos en esta implementación
      */
     public static void main(String[] args) throws IOException, RemoteException, MalformedURLException {
@@ -48,8 +49,16 @@ public class SensorIluminacion {
         PrintWriter pw;
 
         try {
-            ipServidor = InetAddress.getByName("localhost");
-            Socket cliente = new Socket(ipServidor, 20000);
+            String controladorHost = System.getenv("CONTROLADOR_HOST");
+            if (controladorHost == null) {
+                controladorHost = "localhost";
+            }
+            String controladorPort = System.getenv("CONTROLADOR_PORT");
+            if (controladorPort == null) {
+                controladorPort = "20000";
+            }
+            ipServidor = InetAddress.getByName(controladorHost);
+            Socket cliente = new Socket(ipServidor, Integer.parseInt(controladorPort));
             System.out.println("Conectado al servidor: " + cliente);
 
             pw = new PrintWriter(cliente.getOutputStream(), true);
@@ -59,18 +68,26 @@ public class SensorIluminacion {
             sensor.start();
 
             // --- Lógica RMI ---
-            int port = 22000;
+            String sensorHostname = System.getenv("HOSTNAME");
+            if (sensorHostname == null) {
+                sensorHostname = "localhost";
+            }
+            String envPort = System.getenv("PORT");
+            if (envPort == null) {
+                envPort = "22000";
+            }
+            int sensorPort = Integer.parseInt(envPort);
             String name = "SensorRadiacionRMI"; // La consola busca "radiacion"
             HiloServerRMI hiloServerRMI = new HiloServerRMI(sensor);
 
             try {
-                LocateRegistry.createRegistry(port);
-                System.out.println("RMI registry created on port " + port);
+                LocateRegistry.createRegistry(sensorPort);
+                System.out.println("RMI registry created on port " + sensorPort);
             } catch (RemoteException e) {
-                System.out.println("RMI registry already running on port " + port);
+                System.out.println("RMI registry already running on port " + sensorPort);
             }
 
-            Naming.rebind("rmi://localhost:" + port + "/" + name, hiloServerRMI);
+            Naming.rebind("rmi://" + sensorHostname + ":" + sensorPort + "/" + name, hiloServerRMI);
             System.out.println(name + " bound in registry");
 
         } catch (UnknownHostException e) {
